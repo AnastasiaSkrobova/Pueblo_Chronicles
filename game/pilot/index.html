@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Хроники Пуэбло — Бета-схема пролога</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 780px; margin: 24px auto; padding: 0 16px; line-height: 1.45; }
+    .row { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    button { padding: 8px 12px; cursor: pointer; }
+    button.active { font-weight: 700; outline: 2px solid #000; }
+    .box { border: 1px solid #ccc; border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+    .log { font-size: 0.92rem; background: #f7f7f7; max-height: 240px; overflow-y: auto; }
+  </style>
+</head>
+<body>
+  <h1>Хроники Пуэбло — Схематичный прототип (Пролог)</h1>
+
+  <div class="box">
+    <strong>1. Выбор героя:</strong>
+    <div id="hero-buttons" class="row" style="margin-top:8px;"></div>
+    <div id="hero-info"></div>
+  </div>
+
+  <div class="box">
+    <div id="node-title" style="font-weight:700; font-size:1.1rem;"></div>
+    <p id="node-summary"></p>
+    <div><strong>Уровень Сбоя:</strong> <span id="glitch-val">0</span>%</div>
+    <div id="choice-buttons" class="row" style="margin-top:12px;"></div>
+  </div>
+
+  <div class="box">
+    <strong>Найденные зацепки:</strong>
+    <ul id="clues-list"></ul>
+  </div>
+
+  <div class="box log">
+    <strong>Журнал событий:</strong>
+    <ul id="log-list"></ul>
+  </div>
+
+  <script type="module">
+    import { PrologueEngine } from "./engine.js";
+    const data = await fetch("./prologue-data.json").then((r) => r.json());
+    const engine = new PrologueEngine(data);
+
+    function render() {
+      const hero = engine.getHero();
+      const node = engine.getCurrentNode();
+
+      const heroBtns = document.getElementById("hero-buttons");
+      heroBtns.innerHTML = "";
+      Object.values(data.heroes).forEach((h) => {
+        const btn = document.createElement("button");
+        btn.textContent = `${h.name} — ${h.archetype}`;
+        if (h.id === hero.id) btn.classList.add("active");
+        btn.onclick = () => { engine.selectHero(h.id); render(); };
+        heroBtns.appendChild(btn);
+      });
+
+      document.getElementById("hero-info").textContent = `Особенность: ${hero.perk}`;
+      document.getElementById("node-title").textContent = node.label;
+      document.getElementById("node-summary").textContent = node.summary;
+      document.getElementById("glitch-val").textContent = engine.glitch;
+
+      const choiceBtns = document.getElementById("choice-buttons");
+      choiceBtns.innerHTML = "";
+      engine.getAvailableChoices().forEach((c) => {
+        const btn = document.createElement("button");
+        btn.textContent = c.text;
+        btn.onclick = () => { engine.choose(c.id); render(); };
+        choiceBtns.appendChild(btn);
+      });
+
+      const cluesList = document.getElementById("clues-list");
+      cluesList.innerHTML = engine.clues.length
+        ? engine.clues.map((cl) => `<li>${cl}</li>`).join("")
+        : "<li>Пока пусто</li>";
+
+      const logList = document.getElementById("log-list");
+      logList.innerHTML = engine.log.map((l) => `<li>${l}</li>`).join("");
+    }
+
+    render();
+  </script>
+</body>
+</html>
