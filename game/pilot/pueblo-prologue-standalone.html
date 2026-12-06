@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Хроники Пуэбло — Бета-схема пролога (автономная)</title>
+    <style>
+        body {
+            font-family: system-ui, sans-serif;
+            max-width: 780px;
+            margin: 24px auto;
+            padding: 0 16px;
+            line-height: 1.45;
+            color: #111;
+        }
+
+        .row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 12px;
+        }
+
+        button {
+            padding: 8px 12px;
+            cursor: pointer;
+            border: 1px solid #888;
+            border-radius: 6px;
+            background: #fff;
+            font-size: 0.95rem;
+        }
+
+        button:hover {
+            background: #f0f0f0;
+        }
+
+        button.active {
+            font-weight: 700;
+            outline: 2px solid #000;
+            background: #eee;
+        }
+
+        .box {
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            padding: 14px;
+            margin-bottom: 16px;
+        }
+
+        .log {
+            font-size: 0.92rem;
+            background: #f7f7f7;
+            max-height: 240px;
+            overflow-y: auto;
+        }
+
+        ul {
+            margin: 8px 0 0 20px;
+            padding: 0;
+        }
+
+        li {
+            margin-bottom: 4px;
+        }
+    </style>
+</head>
+
+<body>
+    <h1>Хроники Пуэбло — Схематичный прототип (Пролог)</h1>
+
+    <div class="box">
+        <strong>1. Выбор героя:</strong>
+        <div id="hero-buttons" class="row" style="margin-top:8px;"></div>
+        <div id="hero-info"></div>
+    </div>
+
+    <div class="box">
+        <div id="node-title" style="font-weight:700; font-size:1.1rem;"></div>
+        <p id="node-summary"></p>
+        <div><strong>Уровень Сбоя:</strong> <span id="glitch-val">0</span>%</div>
+        <div id="choice-buttons" class="row" style="margin-top:12px;"></div>
+    </div>
+
+    <div class="box">
+        <strong>Найденные зацепки:</strong>
+        <ul id="clues-list"></ul>
+    </div>
+
+    <div class="box log">
+        <strong>Журнал событий:</strong>
+        <ul id="log-list"></ul>
+    </div>
+
+    <script>
+        const DATA = {
+            chapter: "prologue_start",
+            title: "Пролог: Коробка, переход и первая странность",
+            heroes: {
+                nastya: {
+                    id: "nastya",
+                    name: "Мама Настя",
+                    archetype: "Мудрая Торговка",
+                    perk: "Замечает нестыковки в словах и скрытые детали сделок/записок",
+                    statBonus: { insight: 2, resolve: 1, scout: 1 }
+                },
+                pavel: {
+                    id: "pavel",
+                    name: "Папа Павел",
+                    archetype: "Великий Зодчий",
+                    perk: "Лучше оценивает устройство предметов, механизмов и границ пространства",
+                    statBonus: { insight: 1, resolve: 2, scout: 1 }
+                },
+                stepa: {
+                    id: "stepa",
+                    name: "Сын Стёпа",
+                    archetype: "Юный Следопыт",
+                    perk: "Быстрее находит следы, скрытые проходы и признаки Сбоя",
+                    statBonus: { insight: 1, resolve: 1, scout: 2 }
+                },
+                artem: {
+                    id: "artem",
+                    name: "Сын Артём",
+                    archetype: "Отважный Искатель",
+                    perk: "Смело проверяет подозрительные узлы и держит темп при столкновении со Сбоем",
+                    statBonus: { insight: 1, resolve: 2, scout: 1 }
+                }
+            },
+            nodes: {
+                home_box: {
+                    id: "home_box",
+                    label: "Узел 1. Старая коробка «Пуэбло»",
+                    summary: "На столе найдена коробка с настольной игрой «Пуэбло» и четырьмя фигурками, похожими на семью. Запускается неизвестный сигнал/приложение.",
+                    glitchDelta: 5,
+                    choices: [
+                        {
+                            id: "inspect_box",
+                            text: "[Осмотр] Осмотреть фигурки и крышку коробки",
+                            nextNode: "home_box",
+                            grantClue: "Четыре фигурки в точности повторяют силуэты семьи.",
+                            glitchDelta: 5,
+                            once: true
+                        },
+                        {
+                            id: "trigger_signal",
+                            text: "[Переход] Активировать неизвестное приложение / сигнал",
+                            nextNode: "pueblo_threshold",
+                            glitchDelta: 15
+                        }
+                    ]
+                },
+                pueblo_threshold: {
+                    id: "pueblo_threshold",
+                    label: "Узел 2. Порог Пуэбло и Домовой",
+                    summary: "Пространство сдвигается. Герои оказываются в Пуэбло. Навстречу выходит Домовой — суетливый проводник, который ведёт себя так, будто ждал именно вас.",
+                    glitchDelta: 10,
+                    choices: [
+                        {
+                            id: "talk_domovoy",
+                            text: "[Диалог] Расспросить Домового, где мы находимся",
+                            nextNode: "strange_npc",
+                            grantClue: "Домовой называет героев по ролям, хотя никто не представлялся.",
+                            glitchDelta: 10
+                        },
+                        {
+                            id: "check_glimmer",
+                            text: "[След] Проверить мерцающий разлом у тропы (бонус: Стёпа / Артём)",
+                            nextNode: "pueblo_threshold",
+                            grantClue: "На краю тропы виден слабый Сбой — воздух будто «перерисовывается».",
+                            glitchDelta: 15,
+                            once: true
+                        }
+                    ]
+                },
+                strange_npc: {
+                    id: "strange_npc",
+                    label: "Узел 3. Невозможная фраза жителя",
+                    summary: "Местный житель у полуразрушенного ориентира останавливается и произносит фразу из вашего семейного обихода или называет деталь, которую не мог знать.",
+                    glitchDelta: 15,
+                    choices: [
+                        {
+                            id: "probe_phrase",
+                            text: "[Допрос/Анализ] Уточнить, откуда житель знает эти слова (бонус: Настя / Павел)",
+                            nextNode: "note_room",
+                            grantClue: "Житель смотрит сквозь героев и повторяет фразу как чужой скрипт.",
+                            glitchDelta: 10
+                        },
+                        {
+                            id: "follow_trail",
+                            text: "[Переход] Пойти дальше по следу к укрытию у скалы",
+                            nextNode: "note_room",
+                            glitchDelta: 10
+                        }
+                    ]
+                },
+                note_room: {
+                    id: "note_room",
+                    label: "Узел 4. Записка с четырьмя подписями (Финал пролога)",
+                    summary: "На камне лежит записка: «Если вы читаете это, значит, Пуэбло снова вас нашёл». Внизу — четыре подписи. Одна пугающе похожа на подпись одного из героев.",
+                    glitchDelta: 10,
+                    isPrologueEnd: true,
+                    choices: [
+                        {
+                            id: "examine_signatures",
+                            text: "[Улика] Сравнить подписи в записке",
+                            nextNode: "note_room",
+                            grantClue: "Одна из четырёх подписей совпадает с почерком выбранного героя.",
+                            glitchDelta: 5,
+                            once: true
+                        },
+                        {
+                            id: "restart_demo",
+                            text: "[Сброс] Перезапустить схематичный пролог с другим героем",
+                            nextNode: "__RESET__"
+                        }
+                    ]
+                }
+            }
+        };
+
+        class PrologueEngine {
+            constructor(data) {
+                this.data = data;
+                this.reset("nastya");
+            }
+
+            reset(heroId = this.heroId || "nastya") {
+                this.heroId = heroId;
+                this.currentNodeId = "home_box";
+                this.glitch = 0;
+                this.clues = [];
+                this.usedChoices = new Set();
+                this.log = [];
+                this.pushLog(`Выбран герой: ${this.getHero().name} (${this.getHero().archetype}).`);
+                this.enterNode(this.currentNodeId, false);
+            }
+
+            getHero() {
+                return this.data.heroes[this.heroId];
+            }
+
+            getCurrentNode() {
+                return this.data.nodes[this.currentNodeId];
+            }
+
+            getAvailableChoices() {
+                const node = this.getCurrentNode();
+                return node.choices.filter((c) => !(c.once && this.usedChoices.has(c.id)));
+            }
+
+            selectHero(heroId) {
+                if (!this.data.heroes[heroId]) return;
+                this.reset(heroId);
+            }
+
+            choose(choiceId) {
+                const node = this.getCurrentNode();
+                const choice = node.choices.find((c) => c.id === choiceId);
+                if (!choice) return;
+
+                if (choice.nextNode === "__RESET__") {
+                    this.reset(this.heroId);
+                    return;
+                }
+
+                if (choice.once) {
+                    this.usedChoices.add(choice.id);
+                }
+
+                this.pushLog(`Действие: ${choice.text}`);
+
+                if (choice.grantClue && !this.clues.includes(choice.grantClue)) {
+                    this.clues.push(choice.grantClue);
+                    this.pushLog(`Новая зацепка: ${choice.grantClue}`);
+                }
+
+                if (choice.glitchDelta) {
+                    const scoutBonus = this.getHero().statBonus.scout || 0;
+                    const mitigated = choice.glitchDelta > 10 && scoutBonus >= 2 ? choice.glitchDelta - 3 : choice.glitchDelta;
+                    this.glitch = Math.min(100, this.glitch + mitigated);
+                    this.pushLog(`Уровень Сбоя: ${this.glitch}%`);
+                }
+
+                if (choice.nextNode && choice.nextNode !== this.currentNodeId) {
+                    this.enterNode(choice.nextNode, true);
+                }
+            }
+
+            enterNode(nodeId, addGlitch = true) {
+                this.currentNodeId = nodeId;
+                const node = this.getCurrentNode();
+                if (addGlitch && node.glitchDelta) {
+                    this.glitch = Math.min(100, this.glitch + node.glitchDelta);
+                }
+                this.pushLog(`[${node.label}] ${node.summary}`);
+            }
+
+            pushLog(entry) {
+                this.log.unshift(entry);
+            }
+        }
+
+        const engine = new PrologueEngine(DATA);
+
+        function render() {
+            const hero = engine.getHero();
+            const node = engine.getCurrentNode();
+
+            const heroBtns = document.getElementById("hero-buttons");
+            heroBtns.innerHTML = "";
+            Object.values(DATA.heroes).forEach((h) => {
+                const btn = document.createElement("button");
+                btn.textContent = `${h.name} — ${h.archetype}`;
+                if (h.id === hero.id) btn.classList.add("active");
+                btn.onclick = () => { engine.selectHero(h.id); render(); };
+                heroBtns.appendChild(btn);
+            });
+
+            document.getElementById("hero-info").textContent = `Особенность: ${hero.perk}`;
+            document.getElementById("node-title").textContent = node.label;
+            document.getElementById("node-summary").textContent = node.summary;
+            document.getElementById("glitch-val").textContent = engine.glitch;
+
+            const choiceBtns = document.getElementById("choice-buttons");
+            choiceBtns.innerHTML = "";
+            engine.getAvailableChoices().forEach((c) => {
+                const btn = document.createElement("button");
+                btn.textContent = c.text;
+                btn.onclick = () => { engine.choose(c.id); render(); };
+                choiceBtns.appendChild(btn);
+            });
+
+            const cluesList = document.getElementById("clues-list");
+            cluesList.innerHTML = engine.clues.length
+                ? engine.clues.map((cl) => `<li>${cl}</li>`).join("")
+                : "<li>Пока пусто</li>";
+
+            const logList = document.getElementById("log-list");
+            logList.innerHTML = engine.log.map((l) => `<li>${l}</li>`).join("");
+        }
+
+        render();
+    </script>
+</body>
+
+</html>
