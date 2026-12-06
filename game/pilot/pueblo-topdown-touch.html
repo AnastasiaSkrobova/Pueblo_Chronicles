@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Хроники Пуэбло — Прототип с управлением пальцем</title>
+    <title>Хроники Пуэбло — Прототип v2</title>
     <style>
         * {
             box-sizing: border-box;
@@ -125,6 +125,11 @@
             font-weight: 700;
         }
 
+        .muted {
+            color: #9db0a2;
+            font-size: 12.5px;
+        }
+
         .hint {
             font-size: 12px;
             color: #b6c5ba;
@@ -141,26 +146,24 @@
         </div>
 
         <canvas id="gameCanvas" width="520" height="330"></canvas>
-        <div class="hint">Веди пальцем по экрану, чтобы двигать героя. Подойди к объекту/NPC и нажми «Взаимодействовать»
-            (или подойди вплотную к ресурсу).</div>
+        <div class="hint">Веди пальцем по экрану для движения. Сбор ресурсов и бой со зверями запускаются при подходе,
+            диалоги и восстановление — кнопкой «Взаимодействовать».</div>
 
         <div class="panel">
             <div class="row" style="margin-top:0;">
                 <button id="interactBtn" onclick="interactNearest()">Взаимодействовать</button>
                 <button id="switchZoneBtn" onclick="switchZone()">В «Тихую долину»</button>
-                <button onclick="restoreCamp()" id="restoreBtn">Восстановить участок (4🌳 + 4🌾)</button>
             </div>
             <div class="dialogue-box" id="dialogueBox">
-                <b>Подсказка:</b> Потяни палец по полю и подойди к Домовому (фиолетовый круг) в Прологе или перейди в
-                «Тихую долину».
+                <b>Пролог:</b> Вы очнулись на краю странного места. Впереди виднеется Домовой, а дальше — тропа в «Тихую
+                долину».
             </div>
         </div>
 
         <div class="panel">
-            <div style="font-weight:700; font-size:14px; margin-bottom:4px;">Сюжетные квесты (3)</div>
+            <div style="font-weight:700; font-size:14px; margin-bottom:4px;">Открытые сюжетные квесты (макс. 3)</div>
             <div id="storyQuests"></div>
-            <div style="font-weight:700; font-size:14px; margin:8px 0 4px;">Доп. квесты: дерево, солома и восстановление
-            </div>
+            <div style="font-weight:700; font-size:14px; margin:8px 0 4px;">Открытые доп. квесты</div>
             <div id="sideQuests"></div>
         </div>
     </div>
@@ -171,43 +174,98 @@
 
         const state = {
             zone: 'prologue', // 'prologue' | 'valley'
+            hp: 100,
+            maxHp: 100,
+            atk: 22,
             wood: 0,
             straw: 0,
-            restored: 0,
             metDomovoy: false,
             talkedVillager: false,
-            examinedClue: false,
-            hero: { x: 110, y: 170, r: 14, speed: 155, vx: 0, vy: 0 },
+            houseCleared: false,
+            houseRestored: false,
+            attackTimer: 0,
+            hero: { x: 85, y: 165, r: 14, speed: 155, vx: 0, vy: 0 },
             pointer: { active: false, startX: 0, startY: 0, curX: 0, curY: 0 },
+            // Квесты начинаются как unlocked: false и открываются по ходу игры
             quests: {
-                q1: { title: '1. Гость из ниоткуда: поговорить с Домовым и войти в Тихую долину', done: false, type: 'story' },
-                q2: { title: '2. Странные слова: поговорить с жителем в Тихой долине', done: false, type: 'story' },
-                q3: { title: '3. След в долине: осмотреть зацепку после восстановления', done: false, type: 'story' },
-                s1: { title: 'Доп. «Хворост для очага»: собрать 5 дерева и сдать жителю', done: false, type: 'side' },
-                s2: { title: 'Доп. «Крыша над головой»: собрать 5 соломы и сдать жителю', done: false, type: 'side' },
-                s3: { title: 'Доп. «Тропа и укрытие»: восстановить участок (4 дерева + 4 соломы)', done: false, type: 'side' }
+                q1: {
+                    title: '1. Порог и Домовой: поговорить с Домовым и перейти в «Тихую долину»',
+                    type: 'story', unlocked: true, done: false
+                },
+                q2: {
+                    title: '2. Странная фраза: поговорить с жителем «Тихой долины»',
+                    type: 'story', unlocked: false, done: false
+                },
+                q3: {
+                    title: '3. След внутри дома: осмотреть зацепку в восстановленном доме',
+                    type: 'story', unlocked: false, done: false
+                },
+                s1: {
+                    title: 'Доп. «Звери в доме»: прогнать зверей из разрушенного дома',
+                    type: 'side', unlocked: false, done: false
+                },
+                s2: {
+                    title: 'Доп. «Кров и тепло»: собрать 4 дерева и 4 соломы и восстановить дом',
+                    type: 'side', unlocked: false, done: false
+                },
+                s3: {
+                    title: 'Доп. «Запасы для деревни»: принести жителю 3 дерева и 3 соломы',
+                    type: 'side', unlocked: false, done: false
+                }
             }
         };
 
-        function getEntities() {
-            if (state.zone === 'prologue') {
-                return [
-                    { id: 'domovoy', name: 'Домовой', x: 330, y: 165, r: 16, color: '#9c78db', kind: 'npc' },
-                    { id: 'portal', name: 'Тропа в Тихую долину', x: 465, y: 165, r: 22, color: '#5ca4d6', kind: 'portal' }
-                ];
+        let entities = [];
+
+        function unlockQuest(id, announceText) {
+            const q = state.quests[id];
+            if (q && !q.unlocked) {
+                q.unlocked = true;
+                if (announceText) setDialogue('Новый квест', announceText);
             }
-            return [
-                { id: 'villager', name: 'Житель деревни', x: 250, y: 110, r: 16, color: '#e09f5a', kind: 'npc' },
-                { id: 'wood1', name: 'Дерево', x: 95, y: 85, r: 18, color: '#4f8a4b', kind: 'wood', cooldown: 0 },
-                { id: 'wood2', name: 'Дерево', x: 115, y: 245, r: 18, color: '#4f8a4b', kind: 'wood', cooldown: 0 },
-                { id: 'straw1', name: 'Солома', x: 405, y: 85, r: 18, color: '#d9be5b', kind: 'straw', cooldown: 0 },
-                { id: 'straw2', name: 'Солома', x: 415, y: 245, r: 18, color: '#d9be5b', kind: 'straw', cooldown: 0 },
-                { id: 'camp', name: 'Участок восстановления', x: 260, y: 230, r: 22, color: state.restored > 0 ? '#74c476' : '#8f7256', kind: 'camp' },
-                { id: 'clue', name: 'Странная пометка', x: 355, y: 165, r: 14, color: '#e06c75', kind: 'clue' }
-            ];
         }
 
-        let entities = getEntities();
+        function buildEntities() {
+            if (state.zone === 'prologue') {
+                entities = [
+                    { id: 'domovoy', name: 'Домовой', x: 295, y: 165, r: 16, color: '#9c78db', kind: 'npc' },
+                    { id: 'portal', name: 'В «Тихую долину»', x: 465, y: 165, r: 22, color: '#5ca4d6', kind: 'portal' }
+                ];
+                return;
+            }
+
+            entities = [
+                { id: 'villager', name: 'Житель', x: 185, y: 95, r: 16, color: '#e09f5a', kind: 'npc' },
+                { id: 'wood1', name: 'Дерево', x: 85, y: 80, r: 17, color: '#4f8a4b', kind: 'wood', cooldown: 0 },
+                { id: 'wood2', name: 'Дерево', x: 95, y: 255, r: 17, color: '#4f8a4b', kind: 'wood', cooldown: 0 },
+                { id: 'straw1', name: 'Солома', x: 430, y: 80, r: 17, color: '#d9be5b', kind: 'straw', cooldown: 0 },
+                { id: 'straw2', name: 'Солома', x: 430, y: 255, r: 17, color: '#d9be5b', kind: 'straw', cooldown: 0 },
+                {
+                    id: 'house',
+                    name: state.houseRestored ? 'Дом (восстановлен)' : (state.houseCleared ? 'Дом (можно чинить)' : 'Разрушенный дом'),
+                    x: 285,
+                    y: 220,
+                    r: 25,
+                    color: state.houseRestored ? '#6ec473' : (state.houseCleared ? '#b5945b' : '#8c5a52'),
+                    kind: 'house'
+                }
+            ];
+
+            if (!state.houseCleared) {
+                entities.push(
+                    { id: 'beast1', name: 'Дикий зверь', x: 255, y: 195, r: 15, hp: 45, maxHp: 45, dmg: 8, color: '#d45d5d', kind: 'enemy' },
+                    { id: 'beast2', name: 'Дикий зверь', x: 320, y: 205, r: 15, hp: 45, maxHp: 45, dmg: 8, color: '#d45d5d', kind: 'enemy' }
+                );
+            }
+
+            if (state.houseRestored) {
+                entities.push(
+                    { id: 'clue', name: 'Зацепка в доме', x: 285, y: 155, r: 14, color: '#6ec7e8', kind: 'clue' }
+                );
+            }
+        }
+
+        buildEntities();
 
         function setDialogue(speaker, text) {
             document.getElementById('dialogueBox').innerHTML = `<b>${speaker}:</b> ${text}`;
@@ -215,41 +273,34 @@
 
         function switchZone() {
             state.zone = state.zone === 'prologue' ? 'valley' : 'prologue';
-            state.hero.x = 80;
+            state.hero.x = 75;
             state.hero.y = 165;
-            entities = getEntities();
-            if (state.zone === 'valley' && state.metDomovoy && !state.quests.q1.done) {
-                state.quests.q1.done = true;
-                setDialogue('Сюжет', 'Квест «Гость из ниоткуда» выполнен! Исследуй Тихую долину.');
+            buildEntities();
+
+            if (state.zone === 'valley') {
+                if (state.metDomovoy && !state.quests.q1.done) {
+                    state.quests.q1.done = true;
+                    unlockQuest('q2', 'Квест «Порог и Домовой» выполнен! Открыт сюжетный квест «Странная фраза» — поговори с жителем долины.');
+                } else {
+                    setDialogue('Тихая долина', 'Вы вошли в деревню. Рядом виден житель, у края — деревья и солома, а внизу — разрушенный дом.');
+                }
             } else {
-                setDialogue('Переход', state.zone === 'valley' ? 'Вы вошли в регион I: «Тихая долина».' : 'Вы вернулись в Пролог.');
+                setDialogue('Пролог', 'Вы вернулись на порог у Домового.');
             }
             renderUI();
         }
 
-        function gatherEntity(ent) {
+        function gatherResource(ent) {
             if (ent.cooldown > 0) return;
-            ent.cooldown = 1.4;
+            ent.cooldown = 1.3;
             if (ent.kind === 'wood') {
                 state.wood += 1;
-                setDialogue('Сбор', `Собрано 1 дерево (всего: ${state.wood}).`);
+                setDialogue('Добыча', `Собрано 1 дерево (всего: ${state.wood}).`);
             } else if (ent.kind === 'straw') {
                 state.straw += 1;
-                setDialogue('Сбор', `Собрана 1 солома (всего: ${state.straw}).`);
+                setDialogue('Добыча', `Собрана 1 солома (всего: ${state.straw}).`);
             }
             renderUI();
-        }
-
-        function restoreCamp() {
-            if (state.wood >= 4 && state.straw >= 4) {
-                state.wood -= 4;
-                state.straw -= 4;
-                state.restored += 1;
-                state.quests.s3.done = true;
-                entities = getEntities();
-                setDialogue('Восстановление', 'Участок в Тихой долине восстановлен! Рядом проявилась странная пометка.');
-                renderUI();
-            }
         }
 
         function interactNearest() {
@@ -257,48 +308,84 @@
                 .map(e => ({ e, d: Math.hypot(e.x - state.hero.x, e.y - state.hero.y) }))
                 .sort((a, b) => a.d - b.d)[0];
 
-            if (!nearest || nearest.d > 52) {
-                setDialogue('Рядом никого нет', 'Подвинь героя ближе к персонажу или объекту.');
+            if (!nearest || nearest.d > 58) {
+                setDialogue('Рядом никого нет', 'Подвинь героя ближе к персонажу, дому или объекту.');
                 return;
             }
 
             const target = nearest.e;
+
             if (target.id === 'domovoy') {
                 state.metDomovoy = true;
-                setDialogue('Домовой', '«Ох, шаги! В Тихой долине всё сдвинулось, а тропинка ведёт прямо туда. Загляни в долину!»');
+                setDialogue('Домовой', '«Наконец-то! В долине зашумели звери и попортили постройки. Пройди по тропе направо в “Тихую долину” — там всё и начнётся».');
+                if (!state.quests.q1.done) {
+                    setDialogue('Домовой', '«Наконец-то! Пройди по тропе направо в “Тихую долину” — задание обновится при входе туда».');
+                }
             } else if (target.id === 'portal') {
                 switchZone();
                 return;
             } else if (target.id === 'villager') {
                 state.talkedVillager = true;
-                state.quests.q2.done = true;
-                let msg = '«Странно… мне показалось, мы уже встречались до того, как ты пришёл». ';
-                if (state.wood >= 5 && !state.quests.s1.done) {
-                    state.wood -= 5;
-                    state.quests.s1.done = true;
-                    msg += 'Спасибо за 5 дерева — очаг снова греет! ';
-                }
-                if (state.straw >= 5 && !state.quests.s2.done) {
-                    state.straw -= 5;
-                    state.quests.s2.done = true;
-                    msg += 'И за 5 соломы спасибо — навес подлатан!';
-                }
-                setDialogue('Житель деревни', msg);
-            } else if (target.kind === 'wood' || target.kind === 'straw') {
-                gatherEntity(target);
-            } else if (target.kind === 'camp') {
-                if (state.wood >= 4 && state.straw >= 4) restoreCamp();
-                else setDialogue('Участок', `Нужно 4 дерева и 4 соломы для восстановления (сейчас: ${state.wood}🌳 / ${state.straw}🌾).`);
-            } else if (target.kind === 'clue') {
-                if (!state.quests.s3.done) {
-                    setDialogue('Пометка', 'Символ тусклый. Сначала восстанови участок деревни (4 дерева + 4 соломы).');
+                if (!state.quests.q2.done) {
+                    state.quests.q2.done = true;
+                    unlockQuest('s1', 'Житель: «Снова ты… будто мы уже виделись. Помоги прогнать диких зверей из разрушенного дома внизу!»');
+                    unlockQuest('s3');
+                    setDialogue('Житель деревни', '«Снова ты… будто мы уже виделись. Помоги прогнать диких зверей из разрушенного дома внизу — а если соберёшь 3 дерева и 3 соломы для деревни, тоже пригодится».');
                 } else {
-                    state.examinedClue = true;
-                    state.quests.q3.done = true;
-                    setDialogue('Зацепка', 'Квест «След в долине» выполнен! На метке вырезан знакомый знак из настольной коробки.');
+                    let reply = '«Звери всё ещё в разрушенном доме на юге долины…»';
+                    if (state.quests.s3.unlocked && !state.quests.s3.done && state.wood >= 3 && state.straw >= 3) {
+                        state.wood -= 3;
+                        state.straw -= 3;
+                        state.quests.s3.done = true;
+                        reply = '«Отлично, 3 дерева и 3 соломы пошли на нужды деревни! Спасибо за помощь».';
+                    }
+                    setDialogue('Житель деревни', reply);
                 }
+            } else if (target.kind === 'enemy') {
+                // Позволяет сразу ударить, если игрок нажал «Взаимодействовать» рядом со зверем
+                target.hp -= state.atk;
+                setDialogue('Бой', `Вы нанесли ${state.atk} урона объекту «${target.name}»!`);
+                if (target.hp <= 0) {
+                    checkEnemiesCleared();
+                }
+            } else if (target.kind === 'house') {
+                if (!state.houseCleared) {
+                    setDialogue('Разрушенный дом', 'Внутри рычат дикие звери. Подойди к ним ближе для автобоя, чтобы освободить дом.');
+                } else if (!state.houseRestored) {
+                    if (state.wood >= 4 && state.straw >= 4) {
+                        state.wood -= 4;
+                        state.straw -= 4;
+                        state.houseRestored = true;
+                        state.quests.s2.done = true;
+                        buildEntities();
+                        unlockQuest('q3', 'Дом восстановлен! Внутри проявилась зацепка — открыт 3-й сюжетный квест «След внутри дома».');
+                        setDialogue('Восстановление', 'Вы вложили 4 дерева и 4 соломы и восстановили дом! Внутри появилась странная зацепка.');
+                    } else {
+                        setDialogue('Разрушенный дом', `Звери прогнаны! Для восстановления нужно 4 дерева и 4 соломы (сейчас: ${state.wood}🌳 / ${state.straw}🌾).`);
+                    }
+                } else {
+                    setDialogue('Восстановленный дом', 'Стены целы, крыша подлатана. Внутри можно осмотреть зацепку.');
+                }
+            } else if (target.kind === 'clue') {
+                state.quests.q3.done = true;
+                setDialogue('Зацепка в доме', 'Квест «След внутри дома» выполнен! Под половицей спрятан знакомый предмет, который не должен здесь лежать.');
+            } else if (target.kind === 'wood' || target.kind === 'straw') {
+                gatherResource(target);
             }
+
             renderUI();
+        }
+
+        function checkEnemiesCleared() {
+            const remaining = entities.filter(e => e.kind === 'enemy' && e.hp > 0);
+            if (remaining.length === 0 && !state.houseCleared) {
+                state.houseCleared = true;
+                state.quests.s1.done = true;
+                buildEntities();
+                unlockQuest('s2', 'Звери прогнаны! Открыт доп. квест «Кров и тепло»: собери 4 дерева и 4 соломы и восстанови дом.');
+                setDialogue('Победа', 'Дикие звери прогнаны из разрушенного дома! Теперь подойди к дому и восстанови его (4 дерева + 4 соломы).');
+                renderUI();
+            }
         }
 
         function toCanvasCoords(clientX, clientY) {
@@ -353,14 +440,38 @@
             state.hero.x = Math.max(20, Math.min(canvas.width - 20, state.hero.x + state.hero.vx * state.hero.speed * dt));
             state.hero.y = Math.max(20, Math.min(canvas.height - 20, state.hero.y + state.hero.vy * state.hero.speed * dt));
 
+            state.attackTimer -= dt;
+            let defeatedAny = false;
+
             entities.forEach(ent => {
                 if (ent.cooldown && ent.cooldown > 0) ent.cooldown = Math.max(0, ent.cooldown - dt);
+
+                // Автосбор при приближении
                 if ((ent.kind === 'wood' || ent.kind === 'straw') && ent.cooldown === 0) {
-                    if (Math.hypot(ent.x - state.hero.x, ent.y - state.hero.y) < ent.r + state.hero.r + 6) {
-                        gatherEntity(ent);
+                    if (Math.hypot(ent.x - state.hero.x, ent.y - state.hero.y) < ent.r + state.hero.r + 8) {
+                        gatherResource(ent);
+                    }
+                }
+
+                // Автобой при приближении на дистанцию 58px
+                if (ent.kind === 'enemy' && ent.hp > 0) {
+                    const dist = Math.hypot(ent.x - state.hero.x, ent.y - state.hero.y);
+                    if (dist < 58 && state.attackTimer <= 0) {
+                        state.attackTimer = 0.65;
+                        ent.hp -= state.atk;
+                        state.hp = Math.max(25, state.hp - 3);
+                        if (ent.hp <= 0) {
+                            defeatedAny = true;
+                        }
+                        renderUI();
                     }
                 }
             });
+
+            if (defeatedAny) {
+                entities = entities.filter(e => !(e.kind === 'enemy' && e.hp <= 0));
+                checkEnemiesCleared();
+            }
 
             draw();
             requestAnimationFrame(loop);
@@ -369,7 +480,6 @@
         function draw() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            // Сетка фона
             ctx.strokeStyle = 'rgba(255,255,255,0.05)';
             ctx.lineWidth = 1;
             for (let x = 0; x < canvas.width; x += 40) {
@@ -379,7 +489,6 @@
                 ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
             }
 
-            // Объекты и NPC
             entities.forEach(ent => {
                 ctx.beginPath();
                 ctx.arc(ent.x, ent.y, ent.r, 0, Math.PI * 2);
@@ -392,10 +501,10 @@
                 ctx.fillStyle = '#eef3ed';
                 ctx.font = '11px system-ui, sans-serif';
                 ctx.textAlign = 'center';
-                ctx.fillText(ent.name, ent.x, ent.y - ent.r - 6);
+                const label = ent.kind === 'enemy' ? `${ent.name} (${Math.max(0, ent.hp)})` : ent.name;
+                ctx.fillText(label, ent.x, ent.y - ent.r - 6);
             });
 
-            // Герой
             ctx.beginPath();
             ctx.arc(state.hero.x, state.hero.y, state.hero.r, 0, Math.PI * 2);
             ctx.fillStyle = '#75d68a';
@@ -408,7 +517,6 @@
             ctx.textAlign = 'center';
             ctx.fillText('Герой', state.hero.x, state.hero.y - state.hero.r - 7);
 
-            // Визуальный джойстик при ведении пальцем
             if (state.pointer.active) {
                 ctx.beginPath();
                 ctx.arc(state.pointer.startX, state.pointer.startY, 28, 0, Math.PI * 2);
@@ -428,12 +536,11 @@
                 state.zone === 'prologue' ? 'Пролог: Порог' : 'Регион I: «Тихая долина»';
             document.getElementById('switchZoneBtn').textContent =
                 state.zone === 'prologue' ? 'В «Тихую долину»' : 'В Пролог';
-            document.getElementById('restoreBtn').disabled = !(state.wood >= 4 && state.straw >= 4);
 
             document.getElementById('hudBadges').innerHTML = `
+        <span class="badge">❤️ HP: <b>${state.hp}</b></span>
         <span class="badge">🌳 Дерево: <b>${state.wood}</b></span>
         <span class="badge">🌾 Солома: <b>${state.straw}</b></span>
-        <span class="badge">🛠 Восстановлено: <b>${state.restored}</b></span>
       `;
 
             const storyEl = document.getElementById('storyQuests');
@@ -441,13 +548,16 @@
             storyEl.innerHTML = '';
             sideEl.innerHTML = '';
 
-            Object.values(state.quests).forEach(q => {
-                const div = document.createElement('div');
-                div.className = `q-item ${q.type === 'story' ? 'q-story' : 'q-side'}`;
-                div.innerHTML = `${q.title} — <span class="${q.done ? 'done' : ''}">${q.done ? 'Готово' : 'В процессе'}</span>`;
-                if (q.type === 'story') storyEl.appendChild(div);
-                else sideEl.appendChild(div);
-            });
+            const unlockedStory = Object.values(state.quests).filter(q => q.type === 'story' && q.unlocked);
+            const unlockedSide = Object.values(state.quests).filter(q => q.type === 'side' && q.unlocked);
+
+            storyEl.innerHTML = unlockedStory.length
+                ? unlockedStory.map(q => `<div class="q-item q-story">${q.title} — <span class="${q.done ? 'done' : ''}">${q.done ? 'Готово' : 'Активно'}</span></div>`).join('')
+                : '<div class="muted">Пока нет открытых заданий.</div>';
+
+            sideEl.innerHTML = unlockedSide.length
+                ? unlockedSide.map(q => `<div class="q-item q-side">${q.title} — <span class="${q.done ? 'done' : ''}">${q.done ? 'Готово' : 'Активно'}</span></div>`).join('')
+                : '<div class="muted">Поговори с жителем в «Тихой долине», чтобы открыть доп. задания.</div>';
         }
 
         renderUI();
