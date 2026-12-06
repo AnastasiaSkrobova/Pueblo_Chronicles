@@ -4,8 +4,19 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-    <title>Хроники Пуэбло — Прототип v2</title>
+    <title>Хроники Пуэбло — Мобильная бродилка v3</title>
     <style>
+        :root {
+            --bg-dark: #0e1411;
+            --panel: rgba(23, 32, 26, 0.92);
+            --panel-border: rgba(164, 204, 173, 0.22);
+            --accent: #7ce08a;
+            --accent-2: #f0c35d;
+            --danger: #eb6b6b;
+            --text: #f3f7f4;
+            --muted: #a9bdb0;
+        }
+
         * {
             box-sizing: border-box;
             user-select: none;
@@ -14,157 +25,252 @@
 
         body {
             margin: 0;
-            background: #121714;
-            color: #eef3ed;
-            font-family: system-ui, -apple-system, sans-serif;
+            background: radial-gradient(circle at top, #1b2820 0%, var(--bg-dark) 70%);
+            color: var(--text);
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
             overscroll-behavior: none;
+            display: flex;
+            justify-content: center;
+            min-height: 100dvh;
         }
 
-        .wrap {
-            max-width: 540px;
-            margin: 0 auto;
-            padding: 10px;
+        .phone-shell {
+            width: 100%;
+            max-width: 460px;
             display: flex;
             flex-direction: column;
-            gap: 10px;
+            gap: 8px;
+            padding: 8px;
         }
 
-        .panel {
-            background: #1c241f;
-            border: 1px solid #313f36;
-            border-radius: 12px;
-            padding: 10px 12px;
-        }
-
-        .top-bar {
+        .hud-top {
             display: flex;
-            flex-wrap: wrap;
+            align-items: center;
             justify-content: space-between;
+            gap: 6px;
+            background: var(--panel);
+            border: 1px solid var(--panel-border);
+            backdrop-filter: blur(10px);
+            border-radius: 16px;
+            padding: 8px 10px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+        }
+
+        .zone-pill {
+            font-weight: 700;
+            font-size: 13px;
+            color: var(--accent);
+            white-space: nowrap;
+        }
+
+        .stats-row {
+            display: flex;
             align-items: center;
             gap: 6px;
-            font-size: 13px;
-        }
-
-        .badges {
-            display: flex;
             flex-wrap: wrap;
-            gap: 6px;
+            justify-content: flex-end;
         }
 
-        .badge {
-            background: #28342c;
-            border: 1px solid #3a4b40;
-            padding: 4px 9px;
+        .chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: 999px;
+            padding: 3px 8px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .hp-wrap {
+            width: 68px;
+            height: 8px;
+            background: rgba(255, 255, 255, 0.14);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .hp-fill {
+            height: 100%;
+            width: 100%;
+            background: linear-gradient(90deg, #56d374, #9be870);
+            transition: width 0.2s ease;
+        }
+
+        .stage-wrap {
+            position: relative;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 1px solid var(--panel-border);
+            box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+            background: #253827;
         }
 
         canvas {
             display: block;
             width: 100%;
-            height: 330px;
-            border-radius: 12px;
-            border: 1px solid #394a3f;
-            background: #233024;
+            height: 360px;
             touch-action: none;
         }
 
-        .row {
+        .floating-hint {
+            position: absolute;
+            left: 10px;
+            bottom: 10px;
+            background: rgba(14, 20, 17, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            color: var(--muted);
+            font-size: 11px;
+            padding: 4px 9px;
+            border-radius: 999px;
+            pointer-events: none;
+        }
+
+        .dock {
+            background: var(--panel);
+            border: 1px solid var(--panel-border);
+            backdrop-filter: blur(10px);
+            border-radius: 18px;
+            padding: 10px;
             display: flex;
+            flex-direction: column;
             gap: 8px;
-            flex-wrap: wrap;
-            margin-top: 8px;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+        }
+
+        .btn-bar {
+            display: grid;
+            grid-template-columns: 1.35fr 1fr auto;
+            gap: 7px;
         }
 
         button {
-            background: #2b3b30;
-            color: #f2f6f0;
-            border: 1px solid #496050;
-            border-radius: 10px;
-            padding: 9px 12px;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: linear-gradient(180deg, #344a3b 0%, #25362b 100%);
+            color: var(--text);
+            border-radius: 13px;
+            padding: 10px 11px;
             font-size: 13px;
+            font-weight: 600;
             cursor: pointer;
+            transition: transform 0.08s ease, filter 0.15s ease;
         }
 
         button:active {
-            background: #3b5041;
+            transform: scale(0.97);
+            filter: brightness(1.12);
         }
 
-        button:disabled {
-            opacity: 0.45;
-            cursor: not-allowed;
+        button.primary {
+            background: linear-gradient(180deg, #478a54 0%, #2f6339 100%);
+            border-color: rgba(143, 235, 158, 0.4);
         }
 
-        .dialogue-box {
-            background: #151c18;
-            border-left: 3px solid #88c486;
+        .dialogue {
+            background: rgba(11, 16, 13, 0.65);
+            border-left: 3px solid var(--accent);
+            border-radius: 10px;
             padding: 8px 10px;
-            border-radius: 8px;
-            font-size: 13px;
-            line-height: 1.45;
-            margin-top: 8px;
-        }
-
-        .q-item {
             font-size: 12.5px;
-            line-height: 1.4;
-            margin: 5px 0;
+            line-height: 1.42;
         }
 
-        .q-story {
-            border-left: 3px solid #7fc27d;
-            padding-left: 8px;
+        .tabs {
+            display: flex;
+            gap: 6px;
         }
 
-        .q-side {
-            border-left: 3px solid #d9b45a;
-            padding-left: 8px;
+        .tab-btn {
+            flex: 1;
+            padding: 6px 8px;
+            font-size: 12px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.05);
         }
 
-        .done {
-            color: #8be288;
+        .tab-btn.active {
+            background: rgba(124, 224, 138, 0.18);
+            border-color: rgba(124, 224, 138, 0.5);
+            color: var(--accent);
+        }
+
+        .quest-list {
+            max-height: 122px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            padding-right: 2px;
+        }
+
+        .q-card {
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 10px;
+            padding: 6px 9px;
+            font-size: 12px;
+            line-height: 1.35;
+            border-left: 3px solid var(--accent);
+        }
+
+        .q-card.side {
+            border-left-color: var(--accent-2);
+        }
+
+        .q-done {
+            color: var(--accent);
             font-weight: 700;
         }
 
-        .muted {
-            color: #9db0a2;
-            font-size: 12.5px;
-        }
-
-        .hint {
+        .empty-msg {
+            color: var(--muted);
             font-size: 12px;
-            color: #b6c5ba;
-            margin-top: 4px;
+            padding: 4px 2px;
         }
     </style>
 </head>
 
 <body>
-    <div class="wrap">
-        <div class="panel top-bar">
-            <div><strong id="zoneLabel">Пролог: Порог</strong></div>
-            <div class="badges" id="hudBadges"></div>
-        </div>
-
-        <canvas id="gameCanvas" width="520" height="330"></canvas>
-        <div class="hint">Веди пальцем по экрану для движения. Сбор ресурсов и бой со зверями запускаются при подходе,
-            диалоги и восстановление — кнопкой «Взаимодействовать».</div>
-
-        <div class="panel">
-            <div class="row" style="margin-top:0;">
-                <button id="interactBtn" onclick="interactNearest()">Взаимодействовать</button>
-                <button id="switchZoneBtn" onclick="switchZone()">В «Тихую долину»</button>
-            </div>
-            <div class="dialogue-box" id="dialogueBox">
-                <b>Пролог:</b> Вы очнулись на краю странного места. Впереди виднеется Домовой, а дальше — тропа в «Тихую
-                долину».
+    <div class="phone-shell">
+        <div class="hud-top">
+            <div class="zone-pill" id="zoneLabel">Пролог • Порог</div>
+            <div class="stats-row">
+                <div class="chip" title="Здоровье">
+                    <span>❤️</span>
+                    <div class="hp-wrap">
+                        <div class="hp-fill" id="hpBar"></div>
+                    </div>
+                    <span id="hpText">100</span>
+                </div>
+                <div class="chip">🌳 <span id="woodText">0</span></div>
+                <div class="chip">🌾 <span id="strawText">0</span></div>
             </div>
         </div>
 
-        <div class="panel">
-            <div style="font-weight:700; font-size:14px; margin-bottom:4px;">Открытые сюжетные квесты (макс. 3)</div>
-            <div id="storyQuests"></div>
-            <div style="font-weight:700; font-size:14px; margin:8px 0 4px;">Открытые доп. квесты</div>
-            <div id="sideQuests"></div>
+        <div class="stage-wrap">
+            <canvas id="gameCanvas" width="440" height="360"></canvas>
+            <div class="floating-hint">Тяни палец по полю для ходьбы</div>
+        </div>
+
+        <div class="dock">
+            <div class="btn-bar">
+                <button class="primary" onclick="interactNearest()">⚡ Действие</button>
+                <button onclick="switchZone()" id="zoneBtn">🌲 В долину</button>
+                <button onclick="togglePanel()" id="togglePanelBtn" title="Свернуть/развернуть">▾</button>
+            </div>
+
+            <div id="collapsibleBody">
+                <div class="dialogue" id="dialogueBox">
+                    <b>Пролог:</b> Вы очнулись на краю странного места. Впереди мерцает Домовой, а правее — тропа в
+                    «Тихую долину».
+                </div>
+
+                <div class="tabs" style="margin-top:8px;">
+                    <button class="tab-btn active" id="tabStory" onclick="setTab('story')">Сюжет</button>
+                    <button class="tab-btn" id="tabSide" onclick="setTab('side')">Доп. дела</button>
+                </div>
+                <div class="quest-list" id="questList" style="margin-top:6px;"></div>
+            </div>
         </div>
     </div>
 
@@ -174,42 +280,48 @@
 
         const state = {
             zone: 'prologue', // 'prologue' | 'valley'
+            activeTab: 'story',
+            panelOpen: true,
             hp: 100,
             maxHp: 100,
-            atk: 22,
+            atk: 24,
             wood: 0,
             straw: 0,
             metDomovoy: false,
-            talkedVillager: false,
             houseCleared: false,
             houseRestored: false,
             attackTimer: 0,
-            hero: { x: 85, y: 165, r: 14, speed: 155, vx: 0, vy: 0 },
+            hero: { x: 75, y: 185, r: 14, speed: 155, vx: 0, vy: 0 },
             pointer: { active: false, startX: 0, startY: 0, curX: 0, curY: 0 },
-            // Квесты начинаются как unlocked: false и открываются по ходу игры
+            popups: [],
+            decor: Array.from({ length: 28 }, (_, i) => ({
+                x: ((i * 73) % 400) + 20,
+                y: ((i * 119) % 320) + 20,
+                r: 2 + (i % 3)
+            })),
             quests: {
                 q1: {
-                    title: '1. Порог и Домовой: поговорить с Домовым и перейти в «Тихую долину»',
+                    title: '1. Порог и Домовой: поговори с Домовым и войди в «Тихую долину»',
                     type: 'story', unlocked: true, done: false
                 },
                 q2: {
-                    title: '2. Странная фраза: поговорить с жителем «Тихой долины»',
+                    title: '2. Странная фраза: поговори с жителем в «Тихой долине»',
                     type: 'story', unlocked: false, done: false
                 },
                 q3: {
-                    title: '3. След внутри дома: осмотреть зацепку в восстановленном доме',
+                    title: '3. След внутри дома: осмотри зацепку в восстановленном доме',
                     type: 'story', unlocked: false, done: false
                 },
                 s1: {
-                    title: 'Доп. «Звери в доме»: прогнать зверей из разрушенного дома',
+                    title: 'Доп. «Звери в доме»: прогони диких зверей из разрушенного дома',
                     type: 'side', unlocked: false, done: false
                 },
                 s2: {
-                    title: 'Доп. «Кров и тепло»: собрать 4 дерева и 4 соломы и восстановить дом',
+                    title: 'Доп. «Кров и тепло»: собери 4 🌳 и 4 🌾 и восстанови дом',
                     type: 'side', unlocked: false, done: false
                 },
                 s3: {
-                    title: 'Доп. «Запасы для деревни»: принести жителю 3 дерева и 3 соломы',
+                    title: 'Доп. «Запасы деревне»: принеси жителю 3 🌳 и 3 🌾',
                     type: 'side', unlocked: false, done: false
                 }
             }
@@ -217,50 +329,46 @@
 
         let entities = [];
 
-        function unlockQuest(id, announceText) {
+        function addPopup(x, y, text, color = '#fff') {
+            state.popups.push({ x, y, text, color, life: 1.0 });
+        }
+
+        function unlockQuest(id, note) {
             const q = state.quests[id];
             if (q && !q.unlocked) {
                 q.unlocked = true;
-                if (announceText) setDialogue('Новый квест', announceText);
+                if (note) setDialogue('Новый квест', note);
             }
         }
 
         function buildEntities() {
             if (state.zone === 'prologue') {
                 entities = [
-                    { id: 'domovoy', name: 'Домовой', x: 295, y: 165, r: 16, color: '#9c78db', kind: 'npc' },
-                    { id: 'portal', name: 'В «Тихую долину»', x: 465, y: 165, r: 22, color: '#5ca4d6', kind: 'portal' }
+                    { id: 'domovoy', name: 'Домовой', x: 255, y: 180, r: 16, kind: 'npc' },
+                    { id: 'portal', name: 'В долину', x: 395, y: 180, r: 22, kind: 'portal' }
                 ];
                 return;
             }
 
             entities = [
-                { id: 'villager', name: 'Житель', x: 185, y: 95, r: 16, color: '#e09f5a', kind: 'npc' },
-                { id: 'wood1', name: 'Дерево', x: 85, y: 80, r: 17, color: '#4f8a4b', kind: 'wood', cooldown: 0 },
-                { id: 'wood2', name: 'Дерево', x: 95, y: 255, r: 17, color: '#4f8a4b', kind: 'wood', cooldown: 0 },
-                { id: 'straw1', name: 'Солома', x: 430, y: 80, r: 17, color: '#d9be5b', kind: 'straw', cooldown: 0 },
-                { id: 'straw2', name: 'Солома', x: 430, y: 255, r: 17, color: '#d9be5b', kind: 'straw', cooldown: 0 },
-                {
-                    id: 'house',
-                    name: state.houseRestored ? 'Дом (восстановлен)' : (state.houseCleared ? 'Дом (можно чинить)' : 'Разрушенный дом'),
-                    x: 285,
-                    y: 220,
-                    r: 25,
-                    color: state.houseRestored ? '#6ec473' : (state.houseCleared ? '#b5945b' : '#8c5a52'),
-                    kind: 'house'
-                }
+                { id: 'villager', name: 'Житель', x: 165, y: 95, r: 16, kind: 'npc' },
+                { id: 'wood1', name: 'Дерево', x: 72, y: 82, r: 18, kind: 'wood', cooldown: 0 },
+                { id: 'wood2', name: 'Дерево', x: 82, y: 280, r: 18, kind: 'wood', cooldown: 0 },
+                { id: 'straw1', name: 'Солома', x: 372, y: 82, r: 18, kind: 'straw', cooldown: 0 },
+                { id: 'straw2', name: 'Солома', x: 376, y: 280, r: 18, kind: 'straw', cooldown: 0 },
+                { id: 'house', name: state.houseRestored ? 'Дом' : 'Разрушенный дом', x: 250, y: 245, r: 26, kind: 'house' }
             ];
 
             if (!state.houseCleared) {
                 entities.push(
-                    { id: 'beast1', name: 'Дикий зверь', x: 255, y: 195, r: 15, hp: 45, maxHp: 45, dmg: 8, color: '#d45d5d', kind: 'enemy' },
-                    { id: 'beast2', name: 'Дикий зверь', x: 320, y: 205, r: 15, hp: 45, maxHp: 45, dmg: 8, color: '#d45d5d', kind: 'enemy' }
+                    { id: 'beast1', name: 'Зверь', x: 222, y: 215, r: 15, hp: 48, maxHp: 48, kind: 'enemy' },
+                    { id: 'beast2', name: 'Зверь', x: 282, y: 220, r: 15, hp: 48, maxHp: 48, kind: 'enemy' }
                 );
             }
 
             if (state.houseRestored) {
                 entities.push(
-                    { id: 'clue', name: 'Зацепка в доме', x: 285, y: 155, r: 14, color: '#6ec7e8', kind: 'clue' }
+                    { id: 'clue', name: 'Зацепка', x: 250, y: 170, r: 14, kind: 'clue' }
                 );
             }
         }
@@ -271,21 +379,34 @@
             document.getElementById('dialogueBox').innerHTML = `<b>${speaker}:</b> ${text}`;
         }
 
+        function setTab(tab) {
+            state.activeTab = tab;
+            document.getElementById('tabStory').classList.toggle('active', tab === 'story');
+            document.getElementById('tabSide').classList.toggle('active', tab === 'side');
+            renderUI();
+        }
+
+        function togglePanel() {
+            state.panelOpen = !state.panelOpen;
+            document.getElementById('collapsibleBody').style.display = state.panelOpen ? 'block' : 'none';
+            document.getElementById('togglePanelBtn').textContent = state.panelOpen ? '▾' : '▴';
+        }
+
         function switchZone() {
             state.zone = state.zone === 'prologue' ? 'valley' : 'prologue';
-            state.hero.x = 75;
-            state.hero.y = 165;
+            state.hero.x = 70;
+            state.hero.y = 185;
             buildEntities();
 
             if (state.zone === 'valley') {
                 if (state.metDomovoy && !state.quests.q1.done) {
                     state.quests.q1.done = true;
-                    unlockQuest('q2', 'Квест «Порог и Домовой» выполнен! Открыт сюжетный квест «Странная фраза» — поговори с жителем долины.');
+                    unlockQuest('q2', 'Квест «Порог и Домовой» выполнен! Поговори с жителем «Тихой долины».');
                 } else {
-                    setDialogue('Тихая долина', 'Вы вошли в деревню. Рядом виден житель, у края — деревья и солома, а внизу — разрушенный дом.');
+                    setDialogue('Тихая долина', 'Вы в деревне. Рядом житель, по краям — дерево и солома, а внизу — разрушенный дом со зверями.');
                 }
             } else {
-                setDialogue('Пролог', 'Вы вернулись на порог у Домового.');
+                setDialogue('Пролог', 'Вы вернулись на порог к Домовому.');
             }
             renderUI();
         }
@@ -295,12 +416,26 @@
             ent.cooldown = 1.3;
             if (ent.kind === 'wood') {
                 state.wood += 1;
-                setDialogue('Добыча', `Собрано 1 дерево (всего: ${state.wood}).`);
-            } else if (ent.kind === 'straw') {
+                addPopup(ent.x, ent.y - 16, '+1 🌳', '#9be870');
+                setDialogue('Добыча', `Собрано дерево (всего: ${state.wood}).`);
+            } else {
                 state.straw += 1;
-                setDialogue('Добыча', `Собрана 1 солома (всего: ${state.straw}).`);
+                addPopup(ent.x, ent.y - 16, '+1 🌾', '#f5cf6c');
+                setDialogue('Добыча', `Собрана солома (всего: ${state.straw}).`);
             }
             renderUI();
+        }
+
+        function checkEnemiesCleared() {
+            const left = entities.filter(e => e.kind === 'enemy' && e.hp > 0);
+            if (left.length === 0 && !state.houseCleared) {
+                state.houseCleared = true;
+                state.quests.s1.done = true;
+                buildEntities();
+                unlockQuest('s2', 'Звери прогнаны! Собери 4 🌳 и 4 🌾 и восстанови дом.');
+                setDialogue('Победа', 'Звери прогнаны! Подойди к дому и нажми «Действие», чтобы восстановить его (4 🌳 + 4 🌾).');
+                renderUI();
+            }
         }
 
         function interactNearest() {
@@ -308,49 +443,44 @@
                 .map(e => ({ e, d: Math.hypot(e.x - state.hero.x, e.y - state.hero.y) }))
                 .sort((a, b) => a.d - b.d)[0];
 
-            if (!nearest || nearest.d > 58) {
-                setDialogue('Рядом никого нет', 'Подвинь героя ближе к персонажу, дому или объекту.');
+            if (!nearest || nearest.d > 62) {
+                setDialogue('Рядом никого нет', 'Подвинь героя ближе к персонажу, дому или зацепке.');
                 return;
             }
 
-            const target = nearest.e;
-
-            if (target.id === 'domovoy') {
+            const t = nearest.e;
+            if (t.id === 'domovoy') {
                 state.metDomovoy = true;
-                setDialogue('Домовой', '«Наконец-то! В долине зашумели звери и попортили постройки. Пройди по тропе направо в “Тихую долину” — там всё и начнётся».');
-                if (!state.quests.q1.done) {
-                    setDialogue('Домовой', '«Наконец-то! Пройди по тропе направо в “Тихую долину” — задание обновится при входе туда».');
-                }
-            } else if (target.id === 'portal') {
+                setDialogue('Домовой', '«О-о, шаги! В долине зашумели звери и попортили постройки. Иди направо в “Тихую долину”!»');
+            } else if (t.id === 'portal') {
                 switchZone();
                 return;
-            } else if (target.id === 'villager') {
-                state.talkedVillager = true;
+            } else if (t.id === 'villager') {
                 if (!state.quests.q2.done) {
                     state.quests.q2.done = true;
-                    unlockQuest('s1', 'Житель: «Снова ты… будто мы уже виделись. Помоги прогнать диких зверей из разрушенного дома внизу!»');
+                    unlockQuest('s1', 'Житель: «Снова ты… будто мы уже встречались. Прогони зверей из разрушенного дома внизу!»');
                     unlockQuest('s3');
-                    setDialogue('Житель деревни', '«Снова ты… будто мы уже виделись. Помоги прогнать диких зверей из разрушенного дома внизу — а если соберёшь 3 дерева и 3 соломы для деревни, тоже пригодится».');
+                    setDialogue('Житель деревни', '«Снова ты… будто мы уже встречались. Прогони зверей из разрушенного дома внизу — и принеси 3 🌳 и 3 🌾 для деревни, если добудешь».');
+                } else if (state.quests.s3.unlocked && !state.quests.s3.done && state.wood >= 3 && state.straw >= 3) {
+                    state.wood -= 3;
+                    state.straw -= 3;
+                    state.quests.s3.done = true;
+                    addPopup(t.x, t.y - 18, 'Запасы сданы!', '#9be870');
+                    setDialogue('Житель деревни', '«Отлично, 3 дерева и 3 соломы пошли на дело! Спасибо!»');
                 } else {
-                    let reply = '«Звери всё ещё в разрушенном доме на юге долины…»';
-                    if (state.quests.s3.unlocked && !state.quests.s3.done && state.wood >= 3 && state.straw >= 3) {
-                        state.wood -= 3;
-                        state.straw -= 3;
-                        state.quests.s3.done = true;
-                        reply = '«Отлично, 3 дерева и 3 соломы пошли на нужды деревни! Спасибо за помощь».';
-                    }
-                    setDialogue('Житель деревни', reply);
+                    setDialogue('Житель деревни', '«Звери всё ещё в разрушенном доме на юге долины…»');
                 }
-            } else if (target.kind === 'enemy') {
-                // Позволяет сразу ударить, если игрок нажал «Взаимодействовать» рядом со зверем
-                target.hp -= state.atk;
-                setDialogue('Бой', `Вы нанесли ${state.atk} урона объекту «${target.name}»!`);
-                if (target.hp <= 0) {
+            } else if (t.kind === 'enemy') {
+                t.hp -= state.atk;
+                addPopup(t.x, t.y - 16, `-${state.atk}`, '#ff8080');
+                setDialogue('Бой', `Удар по объекту «${t.name}» на ${state.atk} урона!`);
+                if (t.hp <= 0) {
+                    entities = entities.filter(e => e.id !== t.id);
                     checkEnemiesCleared();
                 }
-            } else if (target.kind === 'house') {
+            } else if (t.kind === 'house') {
                 if (!state.houseCleared) {
-                    setDialogue('Разрушенный дом', 'Внутри рычат дикие звери. Подойди к ним ближе для автобоя, чтобы освободить дом.');
+                    setDialogue('Разрушенный дом', 'Внутри рычат звери. Подойди к ним ближе для боя, чтобы освободить дом.');
                 } else if (!state.houseRestored) {
                     if (state.wood >= 4 && state.straw >= 4) {
                         state.wood -= 4;
@@ -358,34 +488,23 @@
                         state.houseRestored = true;
                         state.quests.s2.done = true;
                         buildEntities();
-                        unlockQuest('q3', 'Дом восстановлен! Внутри проявилась зацепка — открыт 3-й сюжетный квест «След внутри дома».');
-                        setDialogue('Восстановление', 'Вы вложили 4 дерева и 4 соломы и восстановили дом! Внутри появилась странная зацепка.');
+                        addPopup(t.x, t.y - 20, 'Дом восстановлен!', '#9be870');
+                        unlockQuest('q3', 'Дом восстановлен! Внутри появилась зацепка.');
+                        setDialogue('Восстановление', 'Вы восстановили дом (4 🌳 + 4 🌾)! Внутри проступила странная зацепка.');
                     } else {
-                        setDialogue('Разрушенный дом', `Звери прогнаны! Для восстановления нужно 4 дерева и 4 соломы (сейчас: ${state.wood}🌳 / ${state.straw}🌾).`);
+                        setDialogue('Разрушенный дом', `Звери прогнаны! Нужно 4 🌳 и 4 🌾 (сейчас: ${state.wood} 🌳 / ${state.straw} 🌾).`);
                     }
                 } else {
-                    setDialogue('Восстановленный дом', 'Стены целы, крыша подлатана. Внутри можно осмотреть зацепку.');
+                    setDialogue('Дом', 'Стены целы, крыша на месте, в окне тёплый свет.');
                 }
-            } else if (target.kind === 'clue') {
+            } else if (t.kind === 'clue') {
                 state.quests.q3.done = true;
-                setDialogue('Зацепка в доме', 'Квест «След внутри дома» выполнен! Под половицей спрятан знакомый предмет, который не должен здесь лежать.');
-            } else if (target.kind === 'wood' || target.kind === 'straw') {
-                gatherResource(target);
+                addPopup(t.x, t.y - 16, 'Зацепка!', '#7ce0f5');
+                setDialogue('Зацепка в доме', 'Квест «След внутри дома» выполнен! Найдена знакомая деталь, которой здесь быть не должно.');
+            } else if (t.kind === 'wood' || t.kind === 'straw') {
+                gatherResource(t);
             }
-
             renderUI();
-        }
-
-        function checkEnemiesCleared() {
-            const remaining = entities.filter(e => e.kind === 'enemy' && e.hp > 0);
-            if (remaining.length === 0 && !state.houseCleared) {
-                state.houseCleared = true;
-                state.quests.s1.done = true;
-                buildEntities();
-                unlockQuest('s2', 'Звери прогнаны! Открыт доп. квест «Кров и тепло»: собери 4 дерева и 4 соломы и восстанови дом.');
-                setDialogue('Победа', 'Дикие звери прогнаны из разрушенного дома! Теперь подойди к дому и восстанови его (4 дерева + 4 соломы).');
-                renderUI();
-            }
         }
 
         function toCanvasCoords(clientX, clientY) {
@@ -412,7 +531,7 @@
             const dy = pos.y - state.pointer.startY;
             const len = Math.hypot(dx, dy);
             if (len > 6) {
-                const maxR = 45;
+                const maxR = 44;
                 const clamped = Math.min(len, maxR) / (len || 1);
                 state.hero.vx = (dx * clamped) / maxR;
                 state.hero.vy = (dy * clamped) / maxR;
@@ -437,8 +556,8 @@
             const dt = Math.min((now - lastTime) / 1000, 0.05);
             lastTime = now;
 
-            state.hero.x = Math.max(20, Math.min(canvas.width - 20, state.hero.x + state.hero.vx * state.hero.speed * dt));
-            state.hero.y = Math.max(20, Math.min(canvas.height - 20, state.hero.y + state.hero.vy * state.hero.speed * dt));
+            state.hero.x = Math.max(22, Math.min(canvas.width - 22, state.hero.x + state.hero.vx * state.hero.speed * dt));
+            state.hero.y = Math.max(24, Math.min(canvas.height - 22, state.hero.y + state.hero.vy * state.hero.speed * dt));
 
             state.attackTimer -= dt;
             let defeatedAny = false;
@@ -446,23 +565,20 @@
             entities.forEach(ent => {
                 if (ent.cooldown && ent.cooldown > 0) ent.cooldown = Math.max(0, ent.cooldown - dt);
 
-                // Автосбор при приближении
                 if ((ent.kind === 'wood' || ent.kind === 'straw') && ent.cooldown === 0) {
                     if (Math.hypot(ent.x - state.hero.x, ent.y - state.hero.y) < ent.r + state.hero.r + 8) {
                         gatherResource(ent);
                     }
                 }
 
-                // Автобой при приближении на дистанцию 58px
                 if (ent.kind === 'enemy' && ent.hp > 0) {
                     const dist = Math.hypot(ent.x - state.hero.x, ent.y - state.hero.y);
-                    if (dist < 58 && state.attackTimer <= 0) {
+                    if (dist < 60 && state.attackTimer <= 0) {
                         state.attackTimer = 0.65;
                         ent.hp -= state.atk;
-                        state.hp = Math.max(25, state.hp - 3);
-                        if (ent.hp <= 0) {
-                            defeatedAny = true;
-                        }
+                        state.hp = Math.max(30, state.hp - 3);
+                        addPopup(ent.x, ent.y - 18, `-${state.atk}`, '#ff8080');
+                        if (ent.hp <= 0) defeatedAny = true;
                         renderUI();
                     }
                 }
@@ -473,96 +589,103 @@
                 checkEnemiesCleared();
             }
 
+            state.popups.forEach(p => {
+                p.y -= 24 * dt;
+                p.life -= dt;
+            });
+            state.popups = state.popups.filter(p => p.life > 0);
+
             draw();
             requestAnimationFrame(loop);
+        }
+
+        function drawShadow(x, y, rx, ry) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.ellipse(x, y + ry * 0.65, rx, ry * 0.45, 0, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawHouse(ent) {
+            const w = 54, h = 42;
+            const x = ent.x - w / 2, y = ent.y - h / 2;
+            drawShadow(ent.x, ent.y + 8, 28, 16);
+
+            ctx.fillStyle = state.houseRestored ? '#9c6c43' : '#635347';
+            ctx.strokeStyle = '#1b1612';
+            ctx.lineWidth = 2;
+            ctx.fillRect(x, y, w, h);
+            ctx.strokeRect(x, y, w, h);
+
+            // Крыша
+            ctx.beginPath();
+            ctx.moveTo(x - 5, y);
+            ctx.lineTo(ent.x, y - 18);
+            ctx.lineTo(x + w + 5, y);
+            ctx.closePath();
+            ctx.fillStyle = state.houseRestored ? '#c95645' : '#4a433e';
+            ctx.fill();
+            ctx.stroke();
+
+            // Окно
+            ctx.fillStyle = state.houseRestored ? '#ffe27a' : '#262b28';
+            ctx.fillRect(ent.x - 7, y + 12, 14, 12);
         }
 
         function draw() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            ctx.strokeStyle = 'rgba(255,255,255,0.05)';
-            ctx.lineWidth = 1;
-            for (let x = 0; x < canvas.width; x += 40) {
-                ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
-            }
-            for (let y = 0; y < canvas.height; y += 40) {
-                ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
-            }
+            // Земля и тропинка
+            const bgGrad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+            bgGrad.addColorStop(0, state.zone === 'prologue' ? '#243529' : '#2b3d27');
+            bgGrad.addColorStop(1, '#1a261d');
+            ctx.fillStyle = bgGrad;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-            entities.forEach(ent => {
+            ctx.strokeStyle = 'rgba(196, 168, 122, 0.22)';
+            ctx.lineWidth = 24;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.moveTo(60, 185);
+            ctx.quadraticCurveTo(220, 165, 395, 180);
+            ctx.stroke();
+
+            // Травинки
+            ctx.fillStyle = 'rgba(155, 214, 145, 0.16)';
+            state.decor.forEach(d => {
                 ctx.beginPath();
-                ctx.arc(ent.x, ent.y, ent.r, 0, Math.PI * 2);
-                ctx.fillStyle = ent.cooldown > 0 ? '#555' : ent.color;
+                ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.lineWidth = 2;
-                ctx.strokeStyle = '#eef3ed';
-                ctx.stroke();
-
-                ctx.fillStyle = '#eef3ed';
-                ctx.font = '11px system-ui, sans-serif';
-                ctx.textAlign = 'center';
-                const label = ent.kind === 'enemy' ? `${ent.name} (${Math.max(0, ent.hp)})` : ent.name;
-                ctx.fillText(label, ent.x, ent.y - ent.r - 6);
             });
 
-            ctx.beginPath();
-            ctx.arc(state.hero.x, state.hero.y, state.hero.r, 0, Math.PI * 2);
-            ctx.fillStyle = '#75d68a';
-            ctx.fill();
-            ctx.lineWidth = 2.5;
-            ctx.strokeStyle = '#ffffff';
-            ctx.stroke();
-            ctx.fillStyle = '#ffffff';
-            ctx.font = 'bold 11px system-ui, sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('Герой', state.hero.x, state.hero.y - state.hero.r - 7);
+            // Сущности
+            entities.forEach(ent => {
+                if (ent.kind === 'house') {
+                    drawHouse(ent);
+                } else {
+                    drawShadow(ent.x, ent.y + 4, ent.r, ent.r * 0.75);
+                    ctx.beginPath();
+                    ctx.arc(ent.x, ent.y, ent.r, 0, Math.PI * 2);
 
-            if (state.pointer.active) {
-                ctx.beginPath();
-                ctx.arc(state.pointer.startX, state.pointer.startY, 28, 0, Math.PI * 2);
-                ctx.strokeStyle = 'rgba(255,255,255,0.35)';
-                ctx.lineWidth = 2;
-                ctx.stroke();
+                    if (ent.kind === 'wood') ctx.fillStyle = ent.cooldown > 0 ? '#465447' : '#4f9952';
+                    else if (ent.kind === 'straw') ctx.fillStyle = ent.cooldown > 0 ? '#5c5844' : '#e3c35b';
+                    else if (ent.id === 'domovoy') ctx.fillStyle = '#a47ce8';
+                    else if (ent.id === 'villager') ctx.fillStyle = '#e6a15c';
+                    else if (ent.kind === 'portal') ctx.fillStyle = '#5bb0e8';
+                    else if (ent.kind === 'enemy') ctx.fillStyle = '#e06060';
+                    else if (ent.kind === 'clue') ctx.fillStyle = '#6ad4eb';
 
-                ctx.beginPath();
-                ctx.arc(state.pointer.curX, state.pointer.curY, 12, 0, Math.PI * 2);
-                ctx.fillStyle = 'rgba(117,214,138,0.55)';
-                ctx.fill();
-            }
-        }
+                    ctx.fill();
+                    ctx.lineWidth = 2;
+                    ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+                    ctx.stroke();
+                }
 
-        function renderUI() {
-            document.getElementById('zoneLabel').textContent =
-                state.zone === 'prologue' ? 'Пролог: Порог' : 'Регион I: «Тихая долина»';
-            document.getElementById('switchZoneBtn').textContent =
-                state.zone === 'prologue' ? 'В «Тихую долину»' : 'В Пролог';
-
-            document.getElementById('hudBadges').innerHTML = `
-        <span class="badge">❤️ HP: <b>${state.hp}</b></span>
-        <span class="badge">🌳 Дерево: <b>${state.wood}</b></span>
-        <span class="badge">🌾 Солома: <b>${state.straw}</b></span>
-      `;
-
-            const storyEl = document.getElementById('storyQuests');
-            const sideEl = document.getElementById('sideQuests');
-            storyEl.innerHTML = '';
-            sideEl.innerHTML = '';
-
-            const unlockedStory = Object.values(state.quests).filter(q => q.type === 'story' && q.unlocked);
-            const unlockedSide = Object.values(state.quests).filter(q => q.type === 'side' && q.unlocked);
-
-            storyEl.innerHTML = unlockedStory.length
-                ? unlockedStory.map(q => `<div class="q-item q-story">${q.title} — <span class="${q.done ? 'done' : ''}">${q.done ? 'Готово' : 'Активно'}</span></div>`).join('')
-                : '<div class="muted">Пока нет открытых заданий.</div>';
-
-            sideEl.innerHTML = unlockedSide.length
-                ? unlockedSide.map(q => `<div class="q-item q-side">${q.title} — <span class="${q.done ? 'done' : ''}">${q.done ? 'Готово' : 'Активно'}</span></div>`).join('')
-                : '<div class="muted">Поговори с жителем в «Тихой долине», чтобы открыть доп. задания.</div>';
-        }
-
-        renderUI();
-        requestAnimationFrame(loop);
-    </script>
-</body>
-
-</html>
+                if (ent.kind === 'enemy' && ent.hp > 0) {
+                    const bw = 32, bh = 5;
+                    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+                    ctx.fillRect(ent.x - bw / 2, ent.y - ent.r - 17, bw, bh);
+                    ctx.fillStyle = '#ff6b6b';
+                    ctx.fillRect(ent.x - bw / 2
